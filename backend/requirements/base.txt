@@ -11,3 +11,8 @@ pydantic-settings
 python-dotenv
 
 loguru
+google-genai
+groq
+pymupdf
+python-docx
+python-multipart

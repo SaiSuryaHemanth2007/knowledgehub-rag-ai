@@ -114,7 +114,7 @@ def chat(
 
     result = rag.ask(
         question=request.question,
-        conversation_history=history,
+        history=history,
     )
 
     # -----------------------------------------------------

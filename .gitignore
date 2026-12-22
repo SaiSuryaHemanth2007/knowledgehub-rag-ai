@@ -18,6 +18,9 @@ __pycache__/
 .coverage
 htmlcov/
 
+# Generated document uploads
+/backend/uploads/
+
 # Logs
 *.log
 

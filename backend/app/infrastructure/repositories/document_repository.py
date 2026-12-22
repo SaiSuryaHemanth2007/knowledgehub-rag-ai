@@ -97,11 +97,10 @@ class DocumentRepository:
         self,
         document_id: int,
     ) -> None:
-
-        (
-            self.db.query(DocumentModel)
-            .filter(DocumentModel.id == document_id)
-            .delete()
+        model = self.db.get(
+            DocumentModel,
+            document_id,
         )
-
-        self.db.commit()
+        if model is not None:
+            self.db.delete(model)
+            self.db.commit()

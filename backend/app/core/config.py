@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -47,6 +48,11 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "CHANGE_ME"
 
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+
+    MAX_UPLOAD_SIZE_BYTES: int = Field(
+        default=25 * 1024 * 1024,
+        gt=0,
+    )
 
     # ==========================
     # AI Providers

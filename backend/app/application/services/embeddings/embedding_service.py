@@ -2,6 +2,7 @@ import time
 
 from google import genai
 from google.genai.errors import ClientError
+from loguru import logger
 
 from app.core.config import settings
 
@@ -11,9 +12,13 @@ class EmbeddingService:
     Generates embeddings using Gemini Embedding API.
 
     Uses true batch embedding requests to reduce
-    API calls and automatically retries on
-    Gemini free-tier rate limits.
+    API calls and retries rate limits a bounded number
+    of times.
     """
+
+    MAX_ATTEMPTS = 3
+    BASE_RETRY_DELAY_SECONDS = 1
+    MAX_RETRY_DELAY_SECONDS = 8
 
     def __init__(self):
         self.client = genai.Client(
@@ -29,10 +34,8 @@ class EmbeddingService:
         in a single Gemini API request.
         """
 
-        while True:
-
+        for attempt in range(1, self.MAX_ATTEMPTS + 1):
             try:
-
                 response = self.client.models.embed_content(
                     model=settings.EMBEDDING_MODEL,
                     contents=texts,
@@ -44,26 +47,30 @@ class EmbeddingService:
                 ]
 
             except ClientError as e:
-
                 error_message = str(e)
-
                 if (
-                    "429" in error_message
-                    or "RESOURCE_EXHAUSTED" in error_message
+                    "429" not in error_message
+                    and "RESOURCE_EXHAUSTED" not in error_message
                 ):
+                    raise
 
-                    print()
-                    print("=" * 60)
-                    print("Gemini rate limit reached.")
-                    print("Waiting 60 seconds before retrying batch...")
-                    print("=" * 60)
-                    print()
+                if attempt == self.MAX_ATTEMPTS:
+                    raise
 
-                    time.sleep(60)
+                delay = min(
+                    self.BASE_RETRY_DELAY_SECONDS * 2 ** (attempt - 1),
+                    self.MAX_RETRY_DELAY_SECONDS,
+                )
+                logger.warning(
+                    "Gemini rate limit reached; retrying embedding request "
+                    "({}/{}) in {} seconds.",
+                    attempt,
+                    self.MAX_ATTEMPTS,
+                    delay,
+                )
+                time.sleep(delay)
 
-                    continue
-
-                raise
+        raise RuntimeError("Embedding request ended without a response.")
 
     def generate_embedding(
         self,

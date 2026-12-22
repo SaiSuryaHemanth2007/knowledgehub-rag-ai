@@ -1,7 +1,12 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
-from app.application.services.file_storage import FileStorageService
+from app.application.services.file_storage import (
+    FileStorageService,
+    InvalidUploadError,
+    UploadTooLargeError,
+    UnsupportedFileTypeError,
+)
 from app.application.use_cases.upload_document import UploadDocumentUseCase
 from app.domain.entities.document import Document
 from app.infrastructure.database.session import get_db
@@ -27,7 +32,7 @@ router = APIRouter(
     summary="Upload a document and store its metadata.",
 )
 def upload_document(
-    title: str = Form(...),
+    title: str = Form(..., min_length=1, max_length=255),
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
 ):
@@ -46,10 +51,26 @@ def upload_document(
         db=db,
     )
 
-    return use_case.execute(
-        title=title,
-        file=file,
-    )
+    try:
+        return use_case.execute(
+            title=title,
+            file=file,
+        )
+    except UploadTooLargeError as error:
+        raise HTTPException(
+            status_code=413,
+            detail=str(error),
+        ) from error
+    except UnsupportedFileTypeError as error:
+        raise HTTPException(
+            status_code=415,
+            detail=str(error),
+        ) from error
+    except InvalidUploadError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error),
+        ) from error
 
 
 # =========================================================
